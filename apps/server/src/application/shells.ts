@@ -176,8 +176,12 @@ export function shellOverview(ctx: AppContext) {
   });
 }
 
-/** Khách đang nợ vỏ (giữ nhiều hơn số đã cọc). */
-export function customersOwingShells(ctx: AppContext, variantId?: string) {
+/**
+ * Khách đang nợ vỏ (giữ nhiều hơn số đã cọc). includeDeposited: liệt kê cả khách đang giữ vỏ
+ * nhưng đã cọc đủ (nợ 0 vỏ), dùng khi muốn xem mọi khách đang giữ vỏ hoặc tiền cọc.
+ */
+export function customersOwingShells(ctx: AppContext, opts: { variantId?: string; includeDeposited?: boolean } = {}) {
+  const { variantId, includeDeposited } = opts;
   return ctx.db
     .all<Row>(
       `SELECT x.customer_id, x.variant_id, x.h, x.d, x.dm, c.code, c.name, c.phone, p.name AS product_name, p.shell_price_minor,
@@ -185,7 +189,7 @@ export function customersOwingShells(ctx: AppContext, variantId?: string) {
        FROM (SELECT customer_id, variant_id, SUM(held_delta) AS h, SUM(deposit_qty_delta) AS d, SUM(deposit_minor_delta) AS dm
              FROM shell_movements WHERE store_id = ? AND customer_id IS NOT NULL ${variantId ? 'AND variant_id = ?' : ''} GROUP BY customer_id, variant_id) x
        JOIN customers c ON c.id = x.customer_id JOIN product_variants v ON v.id = x.variant_id JOIN products p ON p.id = v.product_id
-       WHERE x.h > 0 OR x.d > 0 ORDER BY (x.h - x.d) DESC, c.name`,
+       WHERE ${includeDeposited ? 'x.h > 0 OR x.d > 0' : 'x.h > x.d'} ORDER BY (x.h - x.d) DESC, c.name`,
       ctx.storeId(),
       ...(variantId ? [variantId] : []),
     )

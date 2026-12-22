@@ -440,6 +440,7 @@ const en: Record<string, string> = {
   'Khách đang nợ vỏ': 'Customers owing cylinders',
   'Sổ vỏ': 'Cylinder ledger',
   'Không khách nào đang nợ vỏ': 'No customer owes cylinders',
+  'Hiện cả khách đang giữ vỏ đã cọc đủ': 'Also show customers holding fully deposited cylinders',
   'Loại bình': 'Cylinder type',
   'Đang giữ': 'Held',
   'Đã cọc': 'Deposited',

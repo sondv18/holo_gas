@@ -118,9 +118,13 @@ function Cell({ label, value, warn }: { label: string; value: string | number; w
 
 function OwingTab() {
   const [customer, setCustomer] = useState<{ id: string; name: string } | null>(null);
-  const list = useQuery({ queryKey: ['shells', 'owing'], queryFn: () => api.get<any[]>('/shells/owing') });
+  const [all, setAll] = useState(false);
+  const list = useQuery({ queryKey: ['shells', 'owing', all], queryFn: () => api.get<any[]>(`/shells/owing${all ? '?all=1' : ''}`) });
   return (
     <>
+      <div className="mb-2">
+        <Checkbox checked={all} onChange={setAll} label={t('Hiện cả khách đang giữ vỏ đã cọc đủ')} />
+      </div>
       <Table
         rows={list.data ?? []}
         rowKey={(r) => `${r.customerId}:${r.variantId}`}
@@ -141,7 +145,7 @@ function OwingTab() {
           { key: 'p', header: t('Loại bình'), render: (r) => r.productName },
           { key: 'h', header: t('Đang giữ'), align: 'right', render: (r) => r.heldQty },
           { key: 'd', header: t('Đã cọc'), align: 'right', render: (r) => r.depositQty },
-          { key: 'o', header: t('Nợ vỏ'), align: 'right', render: (r) => <span className="font-semibold text-amber-700">{r.owedQty}</span> },
+          { key: 'o', header: t('Nợ vỏ'), align: 'right', render: (r) => (r.owedQty > 0 ? <span className="font-semibold text-amber-700">{r.owedQty}</span> : '0') },
           { key: 'v', header: t('Giá trị vỏ nợ'), align: 'right', render: (r) => money(r.owedValueMinor) },
           { key: 'l', header: t('Lần cuối'), render: (r) => (r.lastAt ? dt(r.lastAt) : '') },
         ]}

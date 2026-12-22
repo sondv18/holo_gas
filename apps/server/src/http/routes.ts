@@ -747,7 +747,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: AppContext, opts
   });
   app.get(`${base}/shells/owing`, async (req) => {
     need(req, 'customers.read');
-    return shells.customersOwingShells(ctx, q(req).variantId || undefined);
+    return shells.customersOwingShells(ctx, { variantId: q(req).variantId || undefined, includeDeposited: q(req).all === '1' });
   });
   app.get(`${base}/shells/ledger`, async (req) => {
     need(req, 'delivery.read');

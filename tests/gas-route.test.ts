@@ -305,6 +305,28 @@ describe('Vỏ bình, cọc vỏ', () => {
     expect(shift.expectedCashMinor).toBe(500000 + 50000);
   });
 
+  it('BR-36 danh sách khách nợ vỏ chỉ gồm khách giữ nhiều hơn số đã cọc; khách đã cọc đủ chỉ hiện khi chọn xem cả', async () => {
+    const p = await cylinder();
+    const c = await setupCustomer();
+    const owing = (await admin.ok<any>('POST', '/customers', { name: 'Quán cơm An Bình', active: true })).id as string;
+    await openShift(admin);
+    await shellAction(c.cus, { variantId: p.variantId, kind: 'adjust', qty: 3, note: 'Vỏ đầu kỳ' });
+    await shellAction(c.cus, { variantId: p.variantId, kind: 'deposit', qty: 3, method: 'cash' });
+    await shellAction(owing, { variantId: p.variantId, kind: 'adjust', qty: 2, note: 'Vỏ đầu kỳ' });
+    expect(await shellsOf(c.cus)).toMatchObject({ heldQty: 3, depositQty: 3, owedQty: 0 });
+
+    const list = await admin.ok<any[]>('GET', '/shells/owing');
+    expect(list.map((r) => [r.customerId, r.owedQty])).toEqual([[owing, 2]]);
+    const all = await admin.ok<any[]>('GET', '/shells/owing?all=1');
+    expect(all.map((r) => [r.customerId, r.owedQty])).toEqual([
+      [owing, 2],
+      [c.cus, 0],
+    ]);
+    const report = await admin.ok<any[]>('GET', '/gas/reports/shell-owing');
+    expect(report.map((r) => r.customerId)).toEqual([owing]);
+    expect((await admin.ok<any[]>('GET', '/shells'))[0]).toMatchObject({ owedQty: 2, owingCustomers: 1 });
+  });
+
   it('BR-40 khách mất vỏ: bồi thường phần vỏ còn nợ vào công nợ; điều chỉnh vỏ cần quản lý duyệt', async () => {
     const p = await cylinder();
     const c = await setupCustomer();
