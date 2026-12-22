@@ -103,7 +103,7 @@ export default function Reports() {
       {kind === 'revenue' && s && (
         <div data-tour="reports-stats" className="mb-4 grid grid-cols-2 gap-2 lg:gap-4 lg:grid-cols-4">
           <Stat label={t('Doanh thu thuần')} value={money(s.netMinor)} sub={t('{orders} đơn · gộp {gross} · giảm {discount}', { orders: s.orders, gross: money(s.grossMinor), discount: money(s.discountMinor) })} />
-          <Stat label={t('Lãi gộp')} value={money(s.grossProfitMinor)} sub={t('Giá vốn {amount}', { amount: money(s.cogsMinor) })} tone="green" />
+          <Stat label={t('Lãi gộp')} value={money(s.grossProfitMinor)} sub={s.pendingDeliveryMinor ? t('Giá vốn {amount} · hàng chưa giao {pending} chưa tính lãi', { amount: money(s.cogsMinor), pending: money(s.pendingDeliveryMinor) }) : t('Giá vốn {amount}', { amount: money(s.cogsMinor) })} tone="green" />
           <Stat label={t('Bán ghi nợ')} value={money(s.debtSoldMinor)} sub={Object.entries(s.byPayment as Record<string, number>).map(([k, v]) => `${t(METHOD_LABEL[k] ?? k)} ${money(v)}`).join(' · ')} />
           <Stat label={t('Đơn hủy')} value={s.voidedCount} sub={money(s.voidedTotalMinor)} tone={s.voidedCount ? 'red' : undefined} />
         </div>

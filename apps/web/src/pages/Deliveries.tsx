@@ -25,7 +25,7 @@ export default function Deliveries() {
   const [plan, setPlan] = useState<string | null>(null);
   const orders = useQuery({
     queryKey: ['sales', 'delivery-open', q],
-    queryFn: () => api.get<any>(`/sales?delivery=open&from=2000-01-01&to=2100-01-01&limit=200&q=${encodeURIComponent(q)}`),
+    queryFn: () => api.get<any>(`/sales?delivery=unplanned&from=2000-01-01&to=2100-01-01&limit=200&q=${encodeURIComponent(q)}`),
     enabled: tab === 'orders',
   });
   const list = useQuery({

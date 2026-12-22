@@ -182,6 +182,7 @@ const en: Record<string, string> = {
   '{orders} đơn · giảm giá {discount}': '{orders} orders · discounts {discount}',
   'Lãi gộp hôm nay': 'Gross profit today',
   'Giá vốn {amount}': 'Cost {amount}',
+  'Giá vốn {amount} · hàng chưa giao {pending} chưa tính lãi': 'Cost {amount} · {pending} not yet delivered, excluded from profit',
   'Bán ghi nợ hôm nay': 'Credit sales today',
   'Tổng nợ khách: {amount}': 'Total customer debt: {amount}',
   'Đơn hủy hôm nay': 'Voided orders today',

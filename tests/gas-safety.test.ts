@@ -370,3 +370,28 @@ describe('Đối soát tài xế', () => {
     expect((await acc.get('/cylinders')).statusCode).toBe(200);
   });
 });
+
+describe('Đơn chờ giao và lãi gộp khi còn hàng chưa giao', () => {
+  it('đơn đã nằm hết trên phiếu giao (vd. trong chuyến) không còn ở danh sách cần lập phiếu; lãi gộp không tính doanh thu hàng chưa giao', async () => {
+    const p = await cylinder12();
+    const c = await setupCustomer();
+    await openShift(admin);
+    const s1 = await deliveryOrder(c, p.unitId, 1000);
+    const d1 = await singleDelivery(s1);
+    await admin.ok('POST', `/deliveries/${d1.id}/confirm`, { safety: SAFE, receiverName: 'A', signed: true, items: [{ deliveryItemId: d1.items[0].id, deliveredQtyMilli: 1000 }] });
+    const s2 = await deliveryOrder(c, p.unitId, 1000);
+    await admin.ok('POST', '/trips', { date: today(), driverId: c.driver, saleIds: [s2] });
+    const s3 = await deliveryOrder(c, p.unitId, 1000);
+    const all = '&from=2000-01-01&to=2100-01-01&limit=50';
+    const ids = async (mode: string) => ((await admin.ok<any>('GET', `/sales?delivery=${mode}${all}`)).items as any[]).map((x) => x.id).sort();
+    expect(await ids('open')).toEqual([s2, s3].sort());
+    expect(await ids('unplanned')).toEqual([s3]);
+    // 3 bình x 420.000; mới giao 1 bình (giá vốn 330.000) => lãi gộp chỉ tính bình đã giao
+    const sum = await admin.ok<any>('GET', `/reports/summary?from=${today()}&to=${today()}`);
+    expect(sum).toMatchObject({ netMinor: 1_260_000, cogsMinor: 330_000, pendingDeliveryMinor: 840_000, grossProfitMinor: 90_000 });
+    const dash = await admin.ok<any>('GET', '/reports/dashboard');
+    expect(dash.today.grossProfitMinor).toBe(90_000);
+    const byDay = await admin.ok<any[]>('GET', `/reports/revenue?from=${today()}&to=${today()}&groupBy=day`);
+    expect(byDay[0].profitMinor).toBe(90_000);
+  });
+});

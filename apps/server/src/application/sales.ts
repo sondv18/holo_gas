@@ -770,6 +770,11 @@ export function listSales(
     params.push(opts.status);
   }
   if (opts.delivery === 'open') where.push("s.delivery_status IN ('pending','partial') AND s.status = 'completed'");
+  // Đơn còn phần chưa lập phiếu giao: bỏ đơn đã nằm hết trên phiếu giao chờ xác nhận (vd. đã xếp vào chuyến)
+  if (opts.delivery === 'unplanned')
+    where.push(`s.delivery_status IN ('pending','partial') AND s.status = 'completed' AND EXISTS (
+      SELECT 1 FROM sale_items si WHERE si.sale_id = s.id AND si.qty_milli - si.delivered_qty_milli - si.cancelled_qty_milli - COALESCE((
+        SELECT SUM(di.planned_qty_milli) FROM delivery_items di JOIN deliveries d ON d.id = di.delivery_id WHERE di.sale_item_id = si.id AND d.status = 'planned'), 0) > 0)`);
   if (opts.siteId) {
     where.push('s.site_id = ?');
     params.push(opts.siteId);

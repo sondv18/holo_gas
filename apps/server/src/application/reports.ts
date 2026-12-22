@@ -11,11 +11,19 @@ export interface Range {
 export type GroupBy = 'day' | 'cashier' | 'product' | 'category' | 'payment' | 'customer';
 
 /** Tổng quan doanh thu. Đơn hủy KHÔNG tính vào doanh thu (báo cáo riêng); doanh thu thuần đã trừ hàng trả / phần hủy chưa giao. */
+/**
+ * Doanh thu của phần hàng giao chưa giao (đơn giao hàng): giá vốn chỉ ghi khi giao, nên phần này không tính vào lãi gộp
+ * (tránh lãi gộp phồng vì có doanh thu mà chưa có giá vốn). Dùng trong biểu thức SQL với bảng sales bí danh s.
+ */
+const PENDING_SQL = `(SELECT COALESCE(SUM(CAST(ROUND(1.0 * si.line_total_minor * MAX(0, si.qty_milli - si.delivered_qty_milli - si.cancelled_qty_milli) / si.qty_milli) AS INTEGER)), 0)
+  FROM sale_items si WHERE si.sale_id = s.id AND s.fulfillment = 'delivery' AND si.qty_milli > 0)`;
+
 export function revenueSummary(ctx: AppContext, r: Range) {
   const s = ctx.db.get<Row>(
     `SELECT COUNT(*) AS orders, COALESCE(SUM(gross_minor),0) AS gross, COALESCE(SUM(discount_minor),0) AS discount,
-            COALESCE(SUM(total_minor - returned_minor),0) AS net, COALESCE(SUM(cogs_minor),0) AS cogs, COALESCE(SUM(debt_minor),0) AS debt
-     FROM sales WHERE store_id = ? AND status = 'completed' AND sold_at >= ? AND sold_at < ?`,
+            COALESCE(SUM(total_minor - returned_minor),0) AS net, COALESCE(SUM(cogs_minor),0) AS cogs, COALESCE(SUM(debt_minor),0) AS debt,
+            COALESCE(SUM(${PENDING_SQL}),0) AS pending
+     FROM sales s WHERE store_id = ? AND status = 'completed' AND sold_at >= ? AND sold_at < ?`,
     ctx.storeId(),
     r.from,
     r.to,
@@ -46,7 +54,9 @@ export function revenueSummary(ctx: AppContext, r: Range) {
     discountMinor: s.discount as number,
     netMinor: s.net as number,
     cogsMinor: s.cogs as number,
-    grossProfitMinor: (s.net as number) - (s.cogs as number),
+    /** Doanh thu hàng chưa giao: chưa có giá vốn nên chưa tính lãi. */
+    pendingDeliveryMinor: s.pending as number,
+    grossProfitMinor: (s.net as number) - (s.cogs as number) - (s.pending as number),
     debtSoldMinor: s.debt as number,
     qtyMilli: qty.q as number,
     voidedCount: v.n as number,
@@ -62,8 +72,8 @@ export function revenueBy(ctx: AppContext, r: Range, groupBy: GroupBy, lang: Lan
   const tz = ctx.tz();
   if (groupBy === 'day') {
     const rows = ctx.db.all<Row>(
-      `SELECT business_date AS k, COUNT(*) AS orders, SUM(gross_minor) AS gross, SUM(discount_minor) AS discount, SUM(total_minor - returned_minor) AS net, SUM(cogs_minor) AS cogs
-       FROM sales WHERE store_id = ? AND status = 'completed' AND sold_at >= ? AND sold_at < ? GROUP BY business_date ORDER BY business_date`,
+      `SELECT business_date AS k, COUNT(*) AS orders, SUM(gross_minor) AS gross, SUM(discount_minor) AS discount, SUM(total_minor - returned_minor) AS net, SUM(cogs_minor) AS cogs, SUM(${PENDING_SQL}) AS pending
+       FROM sales s WHERE store_id = ? AND status = 'completed' AND sold_at >= ? AND sold_at < ? GROUP BY business_date ORDER BY business_date`,
       sid,
       r.from,
       r.to,
@@ -77,21 +87,21 @@ export function revenueBy(ctx: AppContext, r: Range, groupBy: GroupBy, lang: Lan
       discountMinor: x.discount,
       netMinor: x.net,
       cogsMinor: x.cogs,
-      profitMinor: x.net - x.cogs,
+      profitMinor: x.net - x.cogs - x.pending,
     }));
   }
   if (groupBy === 'cashier' || groupBy === 'customer') {
     const col = groupBy === 'cashier' ? 's.cashier_id' : "COALESCE(s.customer_id, '')";
     const label = groupBy === 'cashier' ? 'u.full_name' : `COALESCE(s.customer_name_snapshot, ${sqlText('Khách lẻ')})`;
     const rows = ctx.db.all<Row>(
-      `SELECT ${col} AS k, ${label} AS label, COUNT(*) AS orders, SUM(s.gross_minor) AS gross, SUM(s.discount_minor) AS discount, SUM(s.total_minor - s.returned_minor) AS net, SUM(s.cogs_minor) AS cogs
+      `SELECT ${col} AS k, ${label} AS label, COUNT(*) AS orders, SUM(s.gross_minor) AS gross, SUM(s.discount_minor) AS discount, SUM(s.total_minor - s.returned_minor) AS net, SUM(s.cogs_minor) AS cogs, SUM(${PENDING_SQL}) AS pending
        FROM sales s JOIN users u ON u.id = s.cashier_id WHERE s.store_id = ? AND s.status = 'completed' AND s.sold_at >= ? AND s.sold_at < ?
        GROUP BY ${col} ORDER BY net DESC`,
       sid,
       r.from,
       r.to,
     );
-    return rows.map((x) => ({ key: x.k, label: x.label, orders: x.orders, qtyMilli: null, grossMinor: x.gross, discountMinor: x.discount, netMinor: x.net, cogsMinor: x.cogs, profitMinor: x.net - x.cogs }));
+    return rows.map((x) => ({ key: x.k, label: x.label, orders: x.orders, qtyMilli: null, grossMinor: x.gross, discountMinor: x.discount, netMinor: x.net, cogsMinor: x.cogs, profitMinor: x.net - x.cogs - x.pending }));
   }
   if (groupBy === 'payment') {
     const rows = ctx.db.all<Row>(
@@ -113,7 +123,8 @@ export function revenueBy(ctx: AppContext, r: Range, groupBy: GroupBy, lang: Lan
   const rows = ctx.db.all<Row>(
     `SELECT ${keyCol} AS k, ${labelCol} AS label, COUNT(DISTINCT s.id) AS orders, SUM(si.base_qty_milli) AS qty,
             ${groupBy === 'product' ? "(SELECT un.name FROM product_units pu JOIN units un ON un.id = pu.unit_id WHERE pu.variant_id = si.variant_id AND pu.is_base = 1 LIMIT 1)" : 'NULL'} AS unit,
-            SUM(si.gross_minor) AS gross, SUM(si.discount_minor + si.allocated_order_discount_minor) AS discount, SUM(si.line_total_minor) AS net, SUM(si.cogs_minor) AS cogs
+            SUM(si.gross_minor) AS gross, SUM(si.discount_minor + si.allocated_order_discount_minor) AS discount, SUM(si.line_total_minor) AS net, SUM(si.cogs_minor) AS cogs,
+            SUM(CASE WHEN s.fulfillment = 'delivery' AND si.qty_milli > 0 THEN CAST(ROUND(1.0 * si.line_total_minor * MAX(0, si.qty_milli - si.delivered_qty_milli - si.cancelled_qty_milli) / si.qty_milli) AS INTEGER) ELSE 0 END) AS pending
      FROM sale_items si JOIN sales s ON s.id = si.sale_id JOIN product_variants v ON v.id = si.variant_id JOIN products p ON p.id = v.product_id
      LEFT JOIN categories c ON c.id = p.category_id
      WHERE s.store_id = ? AND s.status = 'completed' AND s.sold_at >= ? AND s.sold_at < ? GROUP BY ${keyCol} ORDER BY net DESC`,
@@ -122,7 +133,7 @@ export function revenueBy(ctx: AppContext, r: Range, groupBy: GroupBy, lang: Lan
     r.to,
   );
   void tz;
-  return rows.map((x) => ({ key: x.k, label: x.label, orders: x.orders, qtyMilli: x.qty, unitName: (x.unit as string | null) ?? null, grossMinor: x.gross, discountMinor: x.discount, netMinor: x.net, cogsMinor: x.cogs, profitMinor: x.net - x.cogs }));
+  return rows.map((x) => ({ key: x.k, label: x.label, orders: x.orders, qtyMilli: x.qty, unitName: (x.unit as string | null) ?? null, grossMinor: x.gross, discountMinor: x.discount, netMinor: x.net, cogsMinor: x.cogs, profitMinor: x.net - x.cogs - x.pending }));
 }
 
 export function debtReport(ctx: AppContext) {

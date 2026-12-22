@@ -57,7 +57,7 @@ export default function Dashboard() {
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-2 lg:gap-4 lg:grid-cols-4">
             <Stat label={t('Doanh thu thuần hôm nay')} value={money(d.today.netMinor)} sub={t('{orders} đơn · giảm giá {discount}', { orders: d.today.orders, discount: money(d.today.discountMinor) })} />
-            <Stat label={t('Lãi gộp hôm nay')} value={money(d.today.grossProfitMinor)} sub={t('Giá vốn {amount}', { amount: money(d.today.cogsMinor) })} tone="green" />
+            <Stat label={t('Lãi gộp hôm nay')} value={money(d.today.grossProfitMinor)} sub={d.today.pendingDeliveryMinor ? t('Giá vốn {amount} · hàng chưa giao {pending} chưa tính lãi', { amount: money(d.today.cogsMinor), pending: money(d.today.pendingDeliveryMinor) }) : t('Giá vốn {amount}', { amount: money(d.today.cogsMinor) })} tone="green" />
             <Stat label={t('Bán ghi nợ hôm nay')} value={money(d.today.debtSoldMinor)} sub={t('Tổng nợ khách: {amount}', { amount: money(d.debtTotalMinor) })} />
             <Stat label={t('Đơn hủy hôm nay')} value={d.today.voidedCount} sub={money(d.today.voidedTotalMinor)} tone={d.today.voidedCount ? 'red' : undefined} />
           </div>
