@@ -53,3 +53,5 @@ export function msToDateInput(ms: number | null | undefined): string {
 }
 /** Ngày theo giờ máy (cho hạn kiểm định đã lưu theo 0 giờ giờ máy). */
 export const localDate = (ms: number | null | undefined) => (ms ? msToDateInput(ms).split('-').reverse().join('/') : '—');
+/** Ngày dạng YYYY-MM-DD (ngày chuyến, ngày nghiệp vụ) hiển thị dd/mm/yyyy. */
+export const isoToDisplay = (s: string | null | undefined) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.split('-').reverse().join('/') : (s ?? '—'));

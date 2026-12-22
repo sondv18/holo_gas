@@ -356,7 +356,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {health.data?.clockWarning && (
           <div className="no-print flex items-center gap-2 bg-amber-500 px-4 py-2 text-sm font-semibold text-white">
-            <AlertTriangle size={16} /> {health.data.clockWarning}
+            <AlertTriangle size={16} /> {t('Đồng hồ máy tính đang sớm hơn thời điểm giao dịch gần nhất. Hãy kiểm tra ngày giờ hệ thống.')}
           </div>
         )}
         {/* Điện thoại: thanh trên cùng (cả ở màn bán hàng để mở được menu) */}
