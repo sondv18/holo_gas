@@ -1,6 +1,6 @@
 {
   "name": "gas-holoai",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
   "type": "module",
   "description": "HOLO Gas - phần mềm quản lý đại lý gas: giao đổi bình, vỏ và tiền cọc, kiểm tra an toàn khi giao, bình cách ly, hạn kiểm định, đối soát tài xế; chạy trên 1 máy Windows hoặc trên máy chủ (VPS)",
