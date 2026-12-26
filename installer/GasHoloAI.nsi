@@ -1,13 +1,13 @@
 ﻿; SPDX-License-Identifier: GPL-3.0-or-later
 ; Bộ cài HOLO Gas - cài theo người dùng (không cần quyền Administrator)
-; Build: makensis /DVERSION=0.1.6 /DSRCDIR=..\release\GasHoloAI /DOUTFILE=..\release\GasHoloAI-0.1.6-Setup.exe GasHoloAI.nsi
+; Build: makensis /DVERSION=0.1.7 /DSRCDIR=..\release\GasHoloAI /DOUTFILE=..\release\GasHoloAI-0.1.7-Setup.exe GasHoloAI.nsi
 Unicode true
 ManifestDPIAware true
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 
 !ifndef VERSION
-  !define VERSION "0.1.6"
+  !define VERSION "0.1.7"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "..\release\GasHoloAI"
