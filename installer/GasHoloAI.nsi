@@ -1,13 +1,13 @@
-; SPDX-License-Identifier: GPL-3.0-or-later
+﻿; SPDX-License-Identifier: GPL-3.0-or-later
 ; Bộ cài HOLO Gas - cài theo người dùng (không cần quyền Administrator)
-; Build: makensis /DVERSION=0.1.4 /DSRCDIR=..\release\GasHoloAI /DOUTFILE=..\release\GasHoloAI-0.1.4-Setup.exe GasHoloAI.nsi
+; Build: makensis /DVERSION=0.1.5 /DSRCDIR=..\release\GasHoloAI /DOUTFILE=..\release\GasHoloAI-0.1.5-Setup.exe GasHoloAI.nsi
 Unicode true
 ManifestDPIAware true
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 
 !ifndef VERSION
-  !define VERSION "0.1.4"
+  !define VERSION "0.1.5"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "..\release\GasHoloAI"
@@ -46,13 +46,26 @@ VIAddVersionKey /LANG=${LANG_VIETNAMESE} "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=${LANG_VIETNAMESE} "LegalCopyright" "GPL-3.0-or-later"
 VIAddVersionKey /LANG=${LANG_VIETNAMESE} "FileDescription" "Bo cai ${APPNAME}"
 
-Function .onInit
-  ; Nếu ứng dụng đang chạy thì yêu cầu thoát trước (dữ liệu nằm ngoài thư mục cài, không bị ghi đè)
-  FindWindow $0 "" "HOLO Gas"
-  ${If} $0 <> 0
-    MessageBox MB_OK|MB_ICONEXCLAMATION "HOLO Gas đang chạy. Hãy thoát ứng dụng (chuột phải biểu tượng ở khay hệ thống > Thoát) rồi chạy lại bộ cài."
+; Nhận biết ứng dụng đang chạy bằng khóa của chính nó, không dựa vào tiêu đề cửa sổ
+; (trang web đang mở có thể trùng tên, còn ứng dụng thu xuống khay thì không có cửa sổ)
+!macro WaitAppClosed
+  ${Do}
+    System::Call 'kernel32::OpenMutexW(i 0x100000, i 0, w "Local\GasHoloAI_Launcher") p .r0'
+    ${If} $0 P= 0
+      ${ExitDo}
+    ${EndIf}
+    System::Call 'kernel32::CloseHandle(p r0)'
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "HOLO Gas đang chạy.$\n$\nBấm chuột phải biểu tượng HOLO Gas cạnh đồng hồ Windows, chọn Thoát, rồi bấm Thử lại (Retry)." /SD IDCANCEL IDRETRY +2
     Abort
-  ${EndIf}
+  ${Loop}
+!macroend
+
+Function .onInit
+  !insertmacro WaitAppClosed
+FunctionEnd
+
+Function un.onInit
+  !insertmacro WaitAppClosed
 FunctionEnd
 
 Section "Install"
